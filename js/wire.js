@@ -1,4 +1,4 @@
-import { NODE, WIRE } from './config.js?v=20261119';
+import { NODE, WIRE } from './config.js';
 
 const TAU = Math.PI * 2;
 const round = (value) => Math.round(value * 100) / 100;

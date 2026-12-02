@@ -1,8 +1,8 @@
-import { NODE, ROOT_ID } from './config.js?v=20261119';
-import { clamp, esc } from './dom.js?v=20261119';
-import { buildIndex, collectVisible, depthOf, descendantsOf, place } from './layout.js?v=20261119';
-import { wireMarkup } from './wire.js?v=20261119';
-import { SparkField } from './sparks.js?v=20261119';
+import { NODE, ROOT_ID } from './config.js';
+import { clamp, esc } from './dom.js';
+import { buildIndex, collectVisible, depthOf, descendantsOf, place } from './layout.js';
+import { wireMarkup } from './wire.js';
+import { SparkField } from './sparks.js';
 
 const MIN_SCALE = 0.35;
 const MAX_SCALE = 2.2;
@@ -28,6 +28,7 @@ export class GraphView {
     this.query = '';
     this.drag = null;
     this.message = '';
+    this.pulseId = null;
 
     this.bindEvents();
   }
@@ -57,6 +58,18 @@ export class GraphView {
   select(id, { redraw = true } = {}) {
     const node = this.index.byId.get(id);
     if (!node) return;
+
+    let parent = this.index.byId.get(node.parent);
+    let guard = 0;
+
+    while (parent && guard < 64) {
+      guard += 1;
+      if (!this.expanded.has(parent.id)) {
+        this.expanded.add(parent.id);
+        this.fitted = false;
+      }
+      parent = this.index.byId.get(parent.parent);
+    }
 
     this.selectedId = id;
     this.onSelect?.(node);
@@ -136,6 +149,7 @@ export class GraphView {
     </svg>`;
 
     this.known = new Set(this.nodes.map((node) => node.id));
+    this.pulseId = null;
     this.syncSparkTransform();
 
     const meta = document.getElementById('graphMeta');
@@ -149,6 +163,7 @@ export class GraphView {
 
   fitView(width, height, contentWidth, contentHeight) {
     if (this.fitted) return;
+    if (!this.host.clientWidth || !this.host.clientHeight) return;
 
     this.view.scale = clamp(
       Math.min((width - 40) / contentWidth, (height - 40) / contentHeight, 1),
@@ -196,6 +211,7 @@ export class GraphView {
           node.id === ROOT_ID ? 'node--root' : '',
           node.id === this.selectedId ? 'selected' : '',
           entering ? 'node--enter' : '',
+          node.id === this.pulseId ? 'node--opened' : '',
         ]
           .filter(Boolean)
           .join(' ');
@@ -208,6 +224,7 @@ export class GraphView {
               <rect class="node__plate" width="${NODE.width}" height="${NODE.height}" rx="7"/>
               <rect class="node__plate-inner" x="1.5" y="1.5" width="${NODE.width - 3}" height="${NODE.height - 3}" rx="6"/>
               <circle class="node__pin" cx="13" cy="${NODE.height / 2}" r="2.3"/>
+              <circle class="node__ember" cx="13" cy="${NODE.height / 2}" r="2.6"/>
               <text class="node__label" x="${NODE.width / 2 + 4}" y="${NODE.height / 2 + 4}" text-anchor="middle">${esc(label)}</text>
               <text class="node__sign" x="${NODE.width - 13}" y="15" text-anchor="middle">${sign}</text>
             </g>
@@ -306,6 +323,7 @@ export class GraphView {
     }
 
     this.selectedId = id;
+    this.pulseId = id;
     this.onSelect?.(node);
     this.render();
     this.emitSparks(id, kids.length ? 1.25 : 0.85);

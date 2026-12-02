@@ -1,4 +1,4 @@
-import { ROOT_ID, NODE } from './config.js?v=20261119';
+import { ROOT_ID, NODE } from './config.js';
 
 export function buildIndex(nodes) {
   const byId = new Map(nodes.map((node) => [node.id, node]));

@@ -1,12 +1,10 @@
-import { ROOT_ID } from './config.js?v=20261119';
-import * as api from './api.js?v=20261119';
-import { byId, debounce, on, show, text } from './dom.js?v=20261119';
-import { GraphView } from './graph.js?v=20261119';
-import { createAdmin } from './admin.js?v=20261119';
-import { createArticles } from './articles.js?v=20261119';
-import { createSettings } from './settings.js?v=20261119';
-import { createRouter } from './pages.js?v=20261119';
-import { bootLoader } from './loader.js?v=20261119';
+import { ROOT_ID } from './config.js';
+import * as api from './api.js';
+import { byId, debounce, on, show, text } from './dom.js';
+import { GraphView } from './graph.js';
+import { createAdmin } from './admin.js';
+import { createRouter } from './pages.js';
+import { bootLoader } from './loader.js';
 
 const loader = bootLoader();
 
@@ -14,7 +12,6 @@ function showNode(node) {
   text(byId('detailsTitle'), node.label);
   text(byId('details'), node.info || 'Описание не добавлено.');
   show(byId('adminNodeActions'), admin.isAdmin() && node.id !== ROOT_ID);
-  articles.showRelated(node);
 }
 
 const graph = new GraphView({
@@ -24,19 +21,10 @@ const graph = new GraphView({
   onSelect: showNode,
 });
 
-const articles = createArticles({
-  graph,
-  isAdmin: () => admin.isAdmin(),
-  navigate: (route) => router.go(route),
-});
-
-const settings = createSettings({ isAdmin: () => admin.isAdmin() });
-
 const router = createRouter({
   onEnter: (route) => {
-    if (route !== 'settings') settings.revert();
-    if (route === 'articles') articles.load();
-    if (route === 'settings') settings.load();
+    if (route === 'articles') admin.loadArticles();
+    if (route === 'tree' && !graph.fitted) graph.render();
   },
 });
 
@@ -44,10 +32,6 @@ const admin = createAdmin({
   graph,
   reloadTree: loadTree,
   navigate: (route) => router.go(route),
-  onRole: () => {
-    articles.refreshRole();
-    settings.refreshRole();
-  },
 });
 
 /* ---------- загрузка дерева ---------- */
@@ -79,8 +63,6 @@ async function loadTree() {
     graph.render();
     return;
   }
-
-  articles.syncNodes();
 
   const target = graph.index.byId.has(graph.selectedId) ? graph.selectedId : ROOT_ID;
   graph.select(target);
@@ -115,13 +97,13 @@ on(byId('menuLogoutButton'), 'click', () => {
   else admin.openLogin();
 });
 
-/* ---------- поиск и вид ---------- */
+on(byId('resetViewButton'), 'click', () => graph.resetView());
+
+/* ---------- поиск ---------- */
 
 on(byId('search'), 'input', debounce((event) => {
   graph.setQuery(event.target.value.trim());
 }, 140));
-
-on(byId('resetViewButton'), 'click', () => graph.resetView());
 
 /* ---------- связь ---------- */
 
@@ -168,6 +150,15 @@ on(document, 'keydown', (event) => {
 async function start() {
   try {
     api.connect();
+  } catch (error) {
+    graph.setMessage(`Нет связи с базой: ${error.message}`);
+    graph.render();
+    text(byId('detailsTitle'), 'Ошибка загрузки');
+    text(byId('details'), error.message);
+    return;
+  }
+
+  try {
     api.watchAuth((session) => admin.setAdmin(api.isAdminSession(session)));
 
     const session = await api.currentSession();
@@ -176,9 +167,7 @@ async function start() {
     graph.setMessage(`Нет связи с базой: ${error.message}`);
   }
 
-  await settings.load();
   await loadTree();
-  articles.load();
 }
 
 (async () => {

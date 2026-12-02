@@ -1,4 +1,4 @@
-import { byId, on } from './dom.js?v=20261119';
+import { byId, on } from './dom.js';
 
 const MIN_VISIBLE = 2600;
 const HARD_LIMIT = 7000;

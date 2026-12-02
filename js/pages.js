@@ -1,9 +1,8 @@
-import { byId, show } from './dom.js?v=20261119';
+import { byId, show } from './dom.js';
 
 const ROUTES = {
   tree: 'treePage',
   articles: 'articlesPage',
-  settings: 'settingsPage',
 };
 
 export function createRouter({ onEnter } = {}) {

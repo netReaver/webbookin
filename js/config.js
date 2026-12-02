@@ -24,4 +24,5 @@ export const SPARKS = {
   lifeMax: 3200,
   speedMin: 0.35,
   speedMax: 1.5,
+  intensity: 1, // сила искр: 0.6 — потише, 1.4 — погуще
 };
